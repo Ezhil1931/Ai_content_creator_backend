@@ -29,6 +29,12 @@ app.add_middleware(
 _workflows: dict[str, Any] = {}
 
 
+@app.get("/health", tags=["Health"])
+async def health() -> dict[str, str]:
+    """Report that the API process is responding."""
+    return {"status": "ok"}
+
+
 # --------------------------------------------------
 # Error handling
 # --------------------------------------------------
