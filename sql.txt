@@ -1,0 +1,74 @@
+-- Content Studio - Supabase (PostgreSQL) table creation
+-- Run this in: Supabase Dashboard -> SQL Editor -> New query -> Run
+
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    salt TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS businesses (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    business_id INTEGER REFERENCES businesses(id) ON DELETE SET NULL,
+    business_name TEXT,
+    status TEXT NOT NULL,
+    snapshot TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS posts (
+    id SERIAL PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    business_id INTEGER,
+    platform TEXT NOT NULL,
+    format TEXT DEFAULT '',
+    variant_type TEXT NOT NULL,
+    hook TEXT DEFAULT '',
+    content TEXT NOT NULL,
+    cta TEXT DEFAULT '',
+    hashtags TEXT DEFAULT '[]',
+    score INTEGER,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_businesses_user_id ON businesses(user_id);
+CREATE INDEX IF NOT EXISTS idx_runs_user_id ON runs(user_id);
+CREATE INDEX IF NOT EXISTS idx_posts_run_id ON posts(run_id);
+CREATE INDEX IF NOT EXISTS idx_posts_user_id ON posts(user_id);
+
+-- Business form values: the backend saves one row per business and stores
+-- the submitted fields together as JSON text in businesses.payload.
+-- Run this SELECT in the SQL Editor to see each field as its own column.
+SELECT b.id, b.user_id, b.created_at,
+       f.business_name, f.business_description, f.products_services,
+       f.target_audience, f.business_values, f.preferred_tone,
+       f.marketing_objectives, f.restrictions, f.additional_information
+FROM public.businesses AS b
+CROSS JOIN LATERAL jsonb_to_record(b.payload::jsonb) AS f(
+    business_name text, business_description text, products_services jsonb,
+    target_audience jsonb, business_values jsonb, preferred_tone jsonb,
+    marketing_objectives jsonb, restrictions jsonb, additional_information text
+)
+ORDER BY b.id DESC;
